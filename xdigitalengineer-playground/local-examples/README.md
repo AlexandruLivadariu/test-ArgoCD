@@ -27,12 +27,21 @@ Follow the steps below to recreate the full GitHub → ArgoCD → Crossplane flo
 ```bash
 kind create cluster --name xde-lab
 
+# Quick sanity checks on the cluster
+kubectl cluster-info
+kubectl get nodes -o wide
+
 helm repo add crossplane-stable https://charts.crossplane.io/stable
 helm upgrade --install crossplane crossplane-stable/crossplane \
   --namespace crossplane-system --create-namespace \
   --version 1.20.1
 
+# Watch Crossplane come up
+kubectl get pods -n crossplane-system
 kubectl wait pods -n crossplane-system --for=condition=Ready --all
+
+# Optional: see the Crossplane CRDs that were installed
+kubectl get crds | grep crossplane.io || true
 ```
 
 ---
@@ -40,18 +49,44 @@ kubectl wait pods -n crossplane-system --for=condition=Ready --all
 ### 2. Give Crossplane credentials, install providers + XRD/Composition
 
 ```bash
+# 2.1 – Give providers access to your cluster
 kubectl create secret generic local-kubeconfig \
   -n crossplane-system \
   --from-file=kubeconfig=$HOME/.kube/config
 
-kubectl apply -f xdigitalengineer-playground/local-examples/providers/install.yaml
-kubectl wait provider.pkg.crossplane.io --all --for=condition=Healthy --timeout=120s
+# Verify the secret exists
+kubectl get secret local-kubeconfig -n crossplane-system -o yaml
 
+# 2.2 – Install the provider packages + (later) their configs
+kubectl apply -f xdigitalengineer-playground/local-examples/providers/install.yaml
+
+# You may briefly see errors like:
+#   "no matches for kind \"ProviderConfig\" ... ensure CRDs are installed first"
+# That just means the provider CRDs are not ready yet; the Provider objects
+# were still created, and the configs will succeed once CRDs exist.
+
+# Wait for the providers to become Healthy (this installs their CRDs)
+kubectl get providers
+kubectl wait provider.pkg.crossplane.io --all --for=condition=Healthy --timeout=180s
+
+# Re-apply to create the ProviderConfigs now that CRDs exist
+kubectl apply -f xdigitalengineer-playground/local-examples/providers/install.yaml
+
+# Verify providers + configs
+kubectl get providers
+kubectl get providerconfigs
+kubectl get crds | egrep 'helm.crossplane.io|kubernetes.crossplane.io' || true
+
+# 2.3 – Install the XRD + Composition for DigitalEngineerWorkload
 kubectl apply -f xdigitalengineer-playground/local-examples/xrd.yaml
 kubectl apply -f xdigitalengineer-playground/local-examples/composition-n8n-mcp.yaml
+
+# Check that the new types are served
+kubectl get crd xdigitalengineerworkloads.cloud.mscc.local
+kubectl api-resources | grep -i digitalengineer
 ```
 
-At this point the control plane understands `kind: DigitalEngineerWorkload` claims.
+At this point the control plane understands and can serve `kind: DigitalEngineerWorkload` claims.
 
 ---
 
@@ -84,7 +119,11 @@ helm upgrade --install argocd argo/argo-cd \
   --version 6.9.3 \
   --set configs.params.server.insecure=true
 
+# Watch ArgoCD components start
+kubectl get pods -n argocd
 kubectl wait pods -n argocd --for=condition=Ready --all
+kubectl get svc -n argocd
+
 kubectl port-forward svc/argocd-server 8081:80 -n argocd
 ```
 

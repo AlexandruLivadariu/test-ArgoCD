@@ -1,0 +1,18 @@
+apiVersion: cloud.mscc.local/v1alpha1
+kind: DigitalEngineerWorkload
+metadata:
+  name: local-digital-engineer
+spec:
+  compositionSelector:
+    matchLabels:
+      cloud.mscc.local/xcomposition: xdigitalengineer-n8n-mcp
+  parameters:
+    repoName: local-training-repo
+    namespace: digital-engineer
+    n8nHost: n8n.local
+    n8nChartVersion: 0.23.0
+    mcpImage: ghcr.io/modelcontextprotocol/servers/python-template:latest
+    mcpImagePullPolicy: IfNotPresent
+    mcpPort: 8080
+
+

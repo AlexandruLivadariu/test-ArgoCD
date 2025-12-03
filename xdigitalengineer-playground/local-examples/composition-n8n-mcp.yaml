@@ -75,8 +75,6 @@ spec:
           toFieldPath: spec.forProvider.chart.version
         - fromFieldPath: spec.parameters.n8nHost
           toFieldPath: spec.forProvider.values.ingress.hosts[0].host
-      dependsOn:
-        - namespace
     - name: mcpDeployment
       base:
         apiVersion: kubernetes.crossplane.io/v1alpha1
@@ -126,8 +124,6 @@ spec:
           toFieldPath: spec.forProvider.manifest.spec.template.spec.containers[0].ports[0].containerPort
         - fromFieldPath: spec.parameters.mcpPort
           toFieldPath: spec.forProvider.manifest.spec.template.spec.containers[0].env[0].value
-      dependsOn:
-        - namespace
     - name: mcpService
       base:
         apiVersion: kubernetes.crossplane.io/v1alpha1
@@ -159,6 +155,4 @@ spec:
           toFieldPath: spec.forProvider.manifest.metadata.namespace
         - fromFieldPath: spec.parameters.mcpPort
           toFieldPath: spec.forProvider.manifest.spec.ports[0].targetPort
-      dependsOn:
-        - mcpDeployment
 
