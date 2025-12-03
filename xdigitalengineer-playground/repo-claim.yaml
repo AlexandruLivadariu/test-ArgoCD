@@ -1,0 +1,12 @@
+apiVersion: cloud.mscc.local/v1alpha1
+kind: GitRepository
+metadata:
+  name: xdigitalengineer-playground-claim
+  namespace: vcontrolplane
+spec:
+  repoName: epis-xdigitalengineer-playground
+  gitignoreTemplate: Python
+  providerConfigRef:
+    name: default
+
+

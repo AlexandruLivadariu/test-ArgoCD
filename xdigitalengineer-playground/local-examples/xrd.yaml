@@ -1,0 +1,56 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: xdigitalengineerworkloads.cloud.mscc.local
+spec:
+  group: cloud.mscc.local
+  names:
+    kind: XDigitalEngineerWorkload
+    plural: xdigitalengineerworkloads
+  claimNames:
+    kind: DigitalEngineerWorkload
+    plural: digitalengineerworkloads
+  defaultCompositeDeletePolicy: Background
+  versions:
+    - name: v1alpha1
+      referenceable: true
+      served: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                compositionSelector:
+                  type: object
+                parameters:
+                  type: object
+                  required:
+                    - repoName
+                  properties:
+                    repoName:
+                      type: string
+                      description: Logical GitHub repo name (documentary for now).
+                    namespace:
+                      type: string
+                      default: digital-engineer
+                    n8nHost:
+                      type: string
+                      default: n8n.local
+                      description: Local hostname used by the ingress/service.
+                    n8nChartVersion:
+                      type: string
+                      default: 0.23.0
+                    mcpImage:
+                      type: string
+                      default: ghcr.io/modelcontextprotocol/servers/python-template:latest
+                    mcpImagePullPolicy:
+                      type: string
+                      default: IfNotPresent
+                    mcpPort:
+                      type: integer
+                      default: 8080
+              required:
+                - parameters
+

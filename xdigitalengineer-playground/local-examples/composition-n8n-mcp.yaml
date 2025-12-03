@@ -1,0 +1,164 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xdigitalengineer-n8n-mcp
+  labels:
+    cloud.mscc.local/xcomposition: xdigitalengineer-n8n-mcp
+spec:
+  compositeTypeRef:
+    apiVersion: cloud.mscc.local/v1alpha1
+    kind: XDigitalEngineerWorkload
+  patchSets:
+    - name: resourceLabels
+      patches:
+        - type: FromCompositeFieldPath
+          fromFieldPath: metadata.name
+          toFieldPath: metadata.labels['cloud.mscc.local/claim-name']
+        - type: FromCompositeFieldPath
+          fromFieldPath: metadata.uid
+          toFieldPath: metadata.labels['cloud.mscc.local/claim-uid']
+  resources:
+    - name: namespace
+      base:
+        apiVersion: kubernetes.crossplane.io/v1alpha1
+        kind: Object
+        metadata:
+          name: xde-namespace
+          labels:
+            app.kubernetes.io/part-of: xdigitalengineer
+        spec:
+          providerConfigRef:
+            name: kube-default
+          forProvider:
+            manifest:
+              apiVersion: v1
+              kind: Namespace
+              metadata:
+                name: digital-engineer
+      patches:
+        - fromFieldPath: spec.parameters.namespace
+          toFieldPath: spec.forProvider.manifest.metadata.name
+    - name: n8n
+      base:
+        apiVersion: helm.crossplane.io/v1beta1
+        kind: Release
+        metadata:
+          name: n8n
+          labels: {}
+        spec:
+          providerConfigRef:
+            name: helm-default
+          forProvider:
+            namespace: digital-engineer
+            chart:
+              name: n8n
+              repository: https://n8n-io.github.io/n8n-helm-chart
+              version: 0.23.0
+            values:
+              ingress:
+                enabled: true
+                hosts:
+                  - host: n8n.local
+                    paths:
+                      - path: /
+                        pathType: Prefix
+              persistence:
+                enabled: false
+              postgresql:
+                enabled: false
+      patches:
+        - type: PatchSet
+          patchSetName: resourceLabels
+        - fromFieldPath: spec.parameters.namespace
+          toFieldPath: spec.forProvider.namespace
+        - fromFieldPath: spec.parameters.n8nChartVersion
+          toFieldPath: spec.forProvider.chart.version
+        - fromFieldPath: spec.parameters.n8nHost
+          toFieldPath: spec.forProvider.values.ingress.hosts[0].host
+      dependsOn:
+        - namespace
+    - name: mcpDeployment
+      base:
+        apiVersion: kubernetes.crossplane.io/v1alpha1
+        kind: Object
+        metadata:
+          name: mcp-deployment
+          labels: {}
+        spec:
+          providerConfigRef:
+            name: kube-default
+          forProvider:
+            manifest:
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: mcp-server
+                namespace: digital-engineer
+              spec:
+                replicas: 1
+                selector:
+                  matchLabels:
+                    app: mcp-server
+                template:
+                  metadata:
+                    labels:
+                      app: mcp-server
+                  spec:
+                    containers:
+                      - name: mcp-server
+                        image: ghcr.io/modelcontextprotocol/servers/python-template:latest
+                        imagePullPolicy: IfNotPresent
+                        ports:
+                          - containerPort: 8080
+                        env:
+                          - name: PORT
+                            value: "8080"
+      patches:
+        - type: PatchSet
+          patchSetName: resourceLabels
+        - fromFieldPath: spec.parameters.namespace
+          toFieldPath: spec.forProvider.manifest.metadata.namespace
+        - fromFieldPath: spec.parameters.mcpImage
+          toFieldPath: spec.forProvider.manifest.spec.template.spec.containers[0].image
+        - fromFieldPath: spec.parameters.mcpImagePullPolicy
+          toFieldPath: spec.forProvider.manifest.spec.template.spec.containers[0].imagePullPolicy
+        - fromFieldPath: spec.parameters.mcpPort
+          toFieldPath: spec.forProvider.manifest.spec.template.spec.containers[0].ports[0].containerPort
+        - fromFieldPath: spec.parameters.mcpPort
+          toFieldPath: spec.forProvider.manifest.spec.template.spec.containers[0].env[0].value
+      dependsOn:
+        - namespace
+    - name: mcpService
+      base:
+        apiVersion: kubernetes.crossplane.io/v1alpha1
+        kind: Object
+        metadata:
+          name: mcp-service
+          labels: {}
+        spec:
+          providerConfigRef:
+            name: kube-default
+          forProvider:
+            manifest:
+              apiVersion: v1
+              kind: Service
+              metadata:
+                name: mcp-server
+                namespace: digital-engineer
+              spec:
+                selector:
+                  app: mcp-server
+                ports:
+                  - name: http
+                    port: 80
+                    targetPort: 8080
+      patches:
+        - type: PatchSet
+          patchSetName: resourceLabels
+        - fromFieldPath: spec.parameters.namespace
+          toFieldPath: spec.forProvider.manifest.metadata.namespace
+        - fromFieldPath: spec.parameters.mcpPort
+          toFieldPath: spec.forProvider.manifest.spec.ports[0].targetPort
+      dependsOn:
+        - mcpDeployment
+
